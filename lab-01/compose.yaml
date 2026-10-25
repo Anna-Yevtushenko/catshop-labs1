@@ -13,6 +13,15 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    networks:
+      - backend
+
+  partner:
+    image: wiremock/wiremock:3.6.0
+    volumes:
+      - ./partner:/home/wiremock:ro
+    networks:
+      - backend
 
   app:
     build: .
@@ -20,9 +29,20 @@ services:
       - "8080:8080"
     environment:
       DATABASE_URL: postgresql://catshop:${POSTGRES_PASSWORD}@db:5432/catshop
+      PARTNER_URL: http://partner:8080
     depends_on:
       db:
         condition: service_healthy
+      partner:
+        condition: service_started
+    networks:
+      - frontend
+      - backend
 
 volumes:
   postgres_data:
+
+networks:
+  frontend:
+  backend:
+    internal: true
