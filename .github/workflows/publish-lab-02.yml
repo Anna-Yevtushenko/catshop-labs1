@@ -22,8 +22,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r lab-02/requirements.txt -r lab-02/requirements-dev.txt
       - name: Run tests
-        working-directory: lab-02
-        run: pytest -q
+        run: PYTHONPATH=lab-02 pytest -q lab-02/tests
 
   build:
     needs: test
