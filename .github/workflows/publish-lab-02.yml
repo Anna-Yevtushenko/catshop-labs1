@@ -9,7 +9,7 @@ on:
       - ".github/workflows/publish-lab-02.yml"
 
 env:
-  IMAGE: ghcr.io/${{ github.repository }}
+  IMAGE: ghcr.io/anna-yevtushenko/catshop-labs1
 
 jobs:
   test:
