@@ -1,0 +1,50 @@
+on:
+  push:
+    paths:
+      - "lab-02/**"
+      - ".github/workflows/publish-lab-02.yml"
+  pull_request:
+    paths:
+      - "lab-02/**"
+      - ".github/workflows/publish-lab-02.yml"
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r lab-02/requirements.txt -r lab-02/requirements-dev.txt
+      - name: Run tests
+        working-directory: lab-02
+        run: pytest -q
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build image
+        run: docker build --build-arg VCS_REF="$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" lab-02
+
+  publish:
+    if: github.event_name == 'push'
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Log in to GHCR
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build and publish image
+        run: |
+          docker build --build-arg VCS_REF="$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" lab-02
+          docker push "$IMAGE:$GITHUB_SHA"
