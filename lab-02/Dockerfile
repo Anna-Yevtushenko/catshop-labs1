@@ -12,7 +12,8 @@ RUN useradd --create-home --uid 10001 appuser \
     && chown appuser:appuser /data
 
 ARG VCS_REF=unknown
-LABEL org.opencontainers.image.revision=$VCS_REF
+LABEL org.opencontainers.image.revision=$VCS_REF \
+      org.opencontainers.image.source="https://github.com/Anna-Yevtushenko/catshop-labs1"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
