@@ -13,10 +13,11 @@ jobs:
       image-name: catshop-lab-03
       run-tests: true
   qa:
+    needs: build
     if: false
     uses: ./.github/workflows/_qa.yml
     with:
-      test-path: lab-03/qa
+      image: ${{ needs.build.outputs.image-name }}
   result:
     needs: build
     runs-on: ubuntu-latest

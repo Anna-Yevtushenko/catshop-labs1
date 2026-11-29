@@ -2,7 +2,7 @@ name: QA
 on:
   workflow_call:
     inputs:
-      test-path:
+      image:
         required: true
         type: string
 jobs:
@@ -13,4 +13,6 @@ jobs:
       - uses: ./.github/actions/setup-project
         with:
           python-version: "3.12"
-      - run: pytest ${{ inputs.test-path }}
+      - env:
+          QA_IMAGE: ${{ inputs.image }}
+        run: pytest lab-03/qa
