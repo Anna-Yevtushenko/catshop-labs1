@@ -1,0 +1,24 @@
+name: CI
+on:
+  push:
+    branches:
+      - lab-03
+  pull_request:
+    branches:
+      - main
+jobs:
+  build:
+    uses: ./.github/workflows/_build-and-test.yml
+    with:
+      image-name: catshop-lab-03
+      run-tests: true
+  qa:
+    if: false
+    uses: ./.github/workflows/_qa.yml
+    with:
+      test-path: lab-03/qa
+  result:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ needs.build.outputs.image-name }}"

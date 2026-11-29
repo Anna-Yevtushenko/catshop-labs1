@@ -1,0 +1,42 @@
+name: Build and test
+on:
+  workflow_call:
+    inputs:
+      image-name:
+        required: true
+        type: string
+      run-tests:
+        required: true
+        type: boolean
+    outputs:
+      image-name:
+        value: ${{ jobs.build-and-test.outputs.image-name }}
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    outputs:
+      image-name: ${{ steps.result.outputs.image-name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-${{ hashFiles('lab-03/requirements*.txt') }}
+          restore-keys: |
+            pip-${{ runner.os }}-
+      - uses: ./.github/actions/setup-project
+        with:
+          python-version: "3.12"
+      - if: ${{ inputs.run-tests }}
+        working-directory: lab-03
+        run: pytest tests
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./lab-03
+          push: false
+          tags: ${{ inputs.image-name }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - id: result
+        run: echo "image-name=${{ inputs.image-name }}" >> "$GITHUB_OUTPUT"

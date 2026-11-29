@@ -1,0 +1,16 @@
+name: QA
+on:
+  workflow_call:
+    inputs:
+      test-path:
+        required: true
+        type: string
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-project
+        with:
+          python-version: "3.12"
+      - run: pytest ${{ inputs.test-path }}
