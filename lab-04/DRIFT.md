@@ -14,8 +14,8 @@ Plan: 1 to add, 0 to change, 0 to destroy.
 
 `terraform apply -auto-approve` recreated the missing web replica. The proxy
 then answered `/health` with `200` again. Terraform knew about the drift
-because the Docker provider refreshes the real container state before planning;
-the state alone is not treated as proof that the container is still running.
+because the Docker provider refreshes the real container state before planning.
+The state alone is not treated as proof that the container is still running.
 
 No state file is committed. State is held by the `cloud {}` backend in the HCP
 Terraform workspace `anna-ci-cd/lab-04`.

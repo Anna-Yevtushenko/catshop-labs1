@@ -1,6 +1,6 @@
 # Cost estimate — DigitalOcean
 
-This configuration is intentionally validated only; it is not applied. The
+This configuration is intentionally validated only. It is not applied. The
 estimate below is for one idle month in `fra1`, with no optional backups,
 additional storage, or traffic overages.
 
@@ -18,7 +18,7 @@ database costs more even before it stores application data.
 
 The two 1 GiB Basic Droplets are priced at $6 each per month. DigitalOcean
 lists its regional load balancer at $12 per month and the smallest managed
-database node at $15.15 per month; actual costs can rise with extra storage,
+database node at $15.15 per month. Actual costs can rise with extra storage,
 backups, or outbound traffic.
 
 Sources: [Droplet pricing](https://www.digitalocean.com/pricing/droplets),
