@@ -1,6 +1,7 @@
 name: lab 4
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths: ["lab-04/terraform/**"]
