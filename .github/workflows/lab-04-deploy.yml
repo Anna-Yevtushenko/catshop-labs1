@@ -1,0 +1,20 @@
+name: lab 4
+
+on:
+  push:
+    branches: [main]
+    paths: ["lab-04/terraform/**"]
+  pull_request:
+    paths: ["lab-04/terraform/**"]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    uses: kse-ci-cd-basics-course/catshop-grader/.github/workflows/lab-04-deploy.yml@v1
+    with:
+      hcp_org: ${{ vars.TF_CLOUD_ORGANIZATION }}
+    secrets:
+      TF_API_TOKEN: ${{ secrets.TF_API_TOKEN }}
