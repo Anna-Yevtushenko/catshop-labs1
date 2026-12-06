@@ -1,0 +1,15 @@
+upstream catshop_pool {
+%{ for backend in backends ~}
+  server ${backend}:80;
+%{ endfor ~}
+}
+
+server {
+  listen 80;
+
+  location / {
+    proxy_pass http://catshop_pool;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  }
+}
