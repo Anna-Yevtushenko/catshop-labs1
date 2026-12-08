@@ -1,0 +1,1 @@
+ghcr.io/anna-yevtushenko/catshop-labs1@sha256:837d7662840cbbaedd5261c0782b69d2c4ffda1376965ed8592d0683a9506720

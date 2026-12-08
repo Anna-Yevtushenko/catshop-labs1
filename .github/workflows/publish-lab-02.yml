@@ -1,0 +1,56 @@
+"on":
+  push:
+    paths:
+      - "lab-02/**"
+      - ".github/workflows/publish-lab-02.yml"
+  pull_request:
+    paths:
+      - "lab-02/**"
+      - ".github/workflows/publish-lab-02.yml"
+
+env:
+  IMAGE: ghcr.io/anna-yevtushenko/catshop-labs1
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Cache pip packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-${{ hashFiles('lab-02/requirements.txt', 'lab-02/requirements-dev.txt') }}
+      - name: Install dependencies
+        run: pip install -r lab-02/requirements.txt -r lab-02/requirements-dev.txt
+      - name: Run tests
+        run: PYTHONPATH=lab-02 pytest -q lab-02/tests
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build image
+        run: docker build --build-arg VCS_REF="$GITHUB_SHA" --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" lab-02
+
+  publish:
+    if: github.event_name == 'push'
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Log in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build and publish image
+        run: |
+          docker build --build-arg VCS_REF="$GITHUB_SHA" --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" lab-02
+          docker push "$IMAGE:$GITHUB_SHA"
