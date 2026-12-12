@@ -1,5 +1,5 @@
 variable "docker_host" {
-  description = "Docker daemon endpoint; supplied by the deployment workflow."
+  description = "Docker daemon endpoint supplied by the deployment workflow."
   type        = string
   default     = null
   nullable    = true
