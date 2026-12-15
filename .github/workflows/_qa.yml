@@ -36,4 +36,6 @@ jobs:
           name: published-image
           path: lab-03/published.txt
       - if: always()
+        env:
+          QA_IMAGE: ${{ inputs.image }}
         run: docker compose -f lab-03/qa/compose.qa.yaml down -v
