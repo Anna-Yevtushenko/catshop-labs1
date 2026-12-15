@@ -1,0 +1,239 @@
+name: lab 5
+
+on:
+  push:
+    branches: [main]
+    paths: ["lab-05/**", ".github/workflows/lab-05.yml"]
+  pull_request:
+    paths: ["lab-05/**", ".github/workflows/lab-05.yml"]
+  workflow_dispatch:
+    inputs:
+      clear_space:
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  IMAGE: ghcr.io/anna-yevtushenko/catshop-lab-05
+
+jobs:
+  build:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: ./lab-05/app
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          build-args: GIT_SHA=${{ github.sha }}
+
+  resolve:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      digest: ${{ steps.digest.outputs.value }}
+    steps:
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - run: docker buildx imagetools inspect ${{ env.IMAGE }}@${{ needs.build.outputs.digest }}
+      - id: digest
+        run: echo "value=${{ env.IMAGE }}@${{ needs.build.outputs.digest }}" >> "$GITHUB_OUTPUT"
+
+  plan-integration:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - id: cert
+        uses: kse-ci-cd-basics-course/catshop-grader/catshop-cert@v1
+        with:
+          signer: https://grizik.tech
+      - id: state
+        uses: kse-ci-cd-basics-course/catshop-grader/catshop-state@v1
+        with:
+          login: ${{ steps.cert.outputs.login }}
+          state_name: lab-05-integration
+      - uses: hashicorp/setup-terraform@v3
+      - working-directory: lab-05/envs/integration
+        env:
+          TF_VAR_image: ghcr.io/example/plan@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          TF_VAR_db_password: plan-only
+          TF_VAR_app_secret: plan-only
+          TF_VAR_cat_greeting: plan-only
+          TF_VAR_git_sha: ${{ github.sha }}
+          TF_VAR_registry_username: ${{ github.actor }}
+          TF_VAR_registry_token: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          terraform init -no-color -reconfigure \
+            -backend-config="address=${{ steps.state.outputs.address }}" \
+            -backend-config="lock_address=${{ steps.state.outputs.lock_address }}" \
+            -backend-config="unlock_address=${{ steps.state.outputs.lock_address }}"
+          terraform plan -no-color
+
+  edge:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: resolve
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: cert
+        uses: kse-ci-cd-basics-course/catshop-grader/catshop-cert@v1
+        with:
+          signer: https://grizik.tech
+      - id: state
+        uses: kse-ci-cd-basics-course/catshop-grader/catshop-state@v1
+        with:
+          login: ${{ steps.cert.outputs.login }}
+          state_name: lab-05-edge
+      - uses: hashicorp/setup-terraform@v3
+      - if: github.event_name == 'workflow_dispatch' && inputs.clear_space
+        run: docker rm -f $(docker ps -aq) || true
+      - working-directory: lab-05/edge
+        run: |
+          terraform init -no-color -reconfigure \
+            -backend-config="address=${{ steps.state.outputs.address }}" \
+            -backend-config="lock_address=${{ steps.state.outputs.lock_address }}" \
+            -backend-config="unlock_address=${{ steps.state.outputs.lock_address }}"
+          terraform apply -auto-approve -no-color
+
+  integration:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [resolve, edge]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      packages: read
+    environment:
+      name: integration
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: cert
+        uses: kse-ci-cd-basics-course/catshop-grader/catshop-cert@v1
+        with:
+          signer: https://grizik.tech
+      - id: state
+        uses: kse-ci-cd-basics-course/catshop-grader/catshop-state@v1
+        with:
+          login: ${{ steps.cert.outputs.login }}
+          state_name: lab-05-integration
+      - uses: hashicorp/setup-terraform@v3
+      - id: deploy
+        working-directory: lab-05/envs/integration
+        env:
+          TF_VAR_image: ${{ needs.resolve.outputs.digest }}
+          TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
+          TF_VAR_app_secret: ${{ secrets.APP_SECRET }}
+          TF_VAR_cat_greeting: ${{ vars.CAT_GREETING }}
+          TF_VAR_git_sha: ${{ github.sha }}
+          TF_VAR_registry_username: ${{ github.actor }}
+          TF_VAR_registry_token: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          terraform init -no-color -reconfigure \
+            -backend-config="address=${{ steps.state.outputs.address }}" \
+            -backend-config="lock_address=${{ steps.state.outputs.lock_address }}" \
+            -backend-config="unlock_address=${{ steps.state.outputs.lock_address }}"
+          terraform apply -auto-approve -no-color
+          echo "url=$(terraform output -raw url)" >> "$GITHUB_OUTPUT"
+      - name: verify integration
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          set -euo pipefail
+          for _ in $(seq 30); do
+            if curl --fail --silent --show-error "$URL"ready > ready.json; then
+              break
+            fi
+            sleep 2
+          done
+          test -s ready.json
+          cat ready.json
+          curl --fail --silent --show-error "$URL"version
+          URL="$URL" python3 - <<'PY'
+          import json
+          import os
+          import urllib.request
+
+          hosts = set()
+          for _ in range(8):
+              request = urllib.request.Request(
+                  os.environ["URL"] + "whoami",
+                  headers={"Connection": "close"},
+              )
+              with urllib.request.urlopen(request) as response:
+                  hosts.add(json.load(response)["host"])
+          assert len(hosts) == 2, hosts
+          PY
+      - id: ready
+        run: curl --fail --retry 20 --retry-delay 2 --retry-all-errors "${{ steps.deploy.outputs.url }}ready"
+
+  prod:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [resolve, integration]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      packages: read
+    environment:
+      name: prod
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: cert
+        uses: kse-ci-cd-basics-course/catshop-grader/catshop-cert@v1
+        with:
+          signer: https://grizik.tech
+      - id: state
+        uses: kse-ci-cd-basics-course/catshop-grader/catshop-state@v1
+        with:
+          login: ${{ steps.cert.outputs.login }}
+          state_name: lab-05-prod
+      - uses: hashicorp/setup-terraform@v3
+      - id: deploy
+        working-directory: lab-05/envs/prod
+        env:
+          TF_VAR_image: ${{ needs.resolve.outputs.digest }}
+          TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
+          TF_VAR_app_secret: ${{ secrets.APP_SECRET }}
+          TF_VAR_cat_greeting: ${{ vars.CAT_GREETING }}
+          TF_VAR_git_sha: ${{ github.sha }}
+          TF_VAR_registry_username: ${{ github.actor }}
+          TF_VAR_registry_token: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          terraform init -no-color -reconfigure \
+            -backend-config="address=${{ steps.state.outputs.address }}" \
+            -backend-config="lock_address=${{ steps.state.outputs.lock_address }}" \
+            -backend-config="unlock_address=${{ steps.state.outputs.lock_address }}"
+          terraform apply -auto-approve -no-color
+          echo "url=$(terraform output -raw url)" >> "$GITHUB_OUTPUT"
