@@ -6,6 +6,11 @@ variable "public_url" {
   type = string
 }
 
+variable "edge_network" {
+  type    = string
+  default = "catshop-lab-05-edge"
+}
+
 variable "image" {
   type = string
 }

@@ -22,6 +22,7 @@ provider "docker" {
 module "stack" {
   source       = "../../modules/stack"
   environment  = "prod"
+  edge_network = var.edge_network
   image        = var.image
   db_password  = var.db_password
   app_secret   = var.app_secret
@@ -30,5 +31,5 @@ module "stack" {
 }
 
 output "url" {
-  value = "${var.public_url}/prod/"
+  value = "${trimsuffix(var.public_url, "/")}/prod/"
 }

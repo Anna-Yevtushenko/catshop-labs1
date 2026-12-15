@@ -2,6 +2,10 @@ variable "environment" {
   type = string
 }
 
+variable "edge_network" {
+  type = string
+}
+
 variable "image" {
   type = string
 

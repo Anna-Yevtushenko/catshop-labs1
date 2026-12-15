@@ -19,10 +19,6 @@ resource "docker_volume" "database" {
   name = "catshop-${var.environment}-postgres"
 }
 
-data "docker_network" "edge" {
-  name = "catshop-lab-05-edge"
-}
-
 resource "docker_image" "postgres" {
   name         = "postgres:16-alpine"
   keep_locally = true
@@ -91,7 +87,7 @@ resource "docker_container" "proxy" {
   }
 
   networks_advanced {
-    name = data.docker_network.edge.name
+    name = var.edge_network
   }
 
   upload {
