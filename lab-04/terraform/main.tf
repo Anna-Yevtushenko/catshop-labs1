@@ -21,10 +21,6 @@ resource "docker_network" "catshop" {
   name = "catshop-lab-04"
 }
 
-resource "docker_volume" "web_content" {
-  name = "catshop-lab-04-content"
-}
-
 resource "docker_volume" "postgres_data" {
   name = "catshop-lab-04-postgres"
 }
@@ -65,7 +61,7 @@ resource "docker_container" "database" {
 }
 
 resource "docker_container" "web" {
-  count = 2
+  count = var.replicas
 
   name     = "catshop-web-${count.index}"
   image    = docker_image.nginx.image_id
@@ -73,11 +69,6 @@ resource "docker_container" "web" {
 
   networks_advanced {
     name = docker_network.catshop.name
-  }
-
-  volumes {
-    volume_name    = docker_volume.web_content.name
-    container_path = "/usr/share/nginx/html"
   }
 
   upload {
