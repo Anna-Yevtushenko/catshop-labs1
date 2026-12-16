@@ -6,6 +6,10 @@ terraform {
       source  = "kreuzwerker/docker"
       version = "~> 3.6"
     }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.7"
+    }
   }
 }
 
@@ -17,8 +21,8 @@ resource "docker_network" "catshop" {
   name = "catshop-lab-04"
 }
 
-resource "docker_volume" "web_content" {
-  name = "catshop-lab-04-content"
+resource "docker_volume" "postgres_data" {
+  name = "catshop-lab-04-postgres"
 }
 
 resource "docker_image" "nginx" {
@@ -26,8 +30,38 @@ resource "docker_image" "nginx" {
   keep_locally = true
 }
 
+resource "docker_image" "postgres" {
+  name         = "postgres:16-alpine"
+  keep_locally = true
+}
+
+resource "random_password" "postgres" {
+  length  = 32
+  special = true
+}
+
+resource "docker_container" "database" {
+  name  = "catshop-db"
+  image = docker_image.postgres.image_id
+
+  env = [
+    "POSTGRES_DB=catshop",
+    "POSTGRES_USER=catshop",
+    "POSTGRES_PASSWORD=${random_password.postgres.result}",
+  ]
+
+  networks_advanced {
+    name = docker_network.catshop.name
+  }
+
+  volumes {
+    volume_name    = docker_volume.postgres_data.name
+    container_path = "/var/lib/postgresql/data"
+  }
+}
+
 resource "docker_container" "web" {
-  count = 2
+  count = var.replicas
 
   name     = "catshop-web-${count.index}"
   image    = docker_image.nginx.image_id
@@ -35,11 +69,6 @@ resource "docker_container" "web" {
 
   networks_advanced {
     name = docker_network.catshop.name
-  }
-
-  volumes {
-    volume_name    = docker_volume.web_content.name
-    container_path = "/usr/share/nginx/html"
   }
 
   upload {

@@ -1,0 +1,26 @@
+name: lab 4 bonus cost validation
+
+on:
+  pull_request:
+    paths: ["lab-04/bonus-cost/**"]
+  push:
+    branches: [main]
+    paths: ["lab-04/bonus-cost/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lab-04/bonus-cost
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+      - run: terraform init -backend=false -no-color
+      - run: terraform validate -no-color

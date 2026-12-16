@@ -1,8 +1,18 @@
 variable "docker_host" {
-  description = "Docker daemon endpoint; supplied by the deployment workflow."
+  description = "Docker daemon endpoint supplied by the deployment workflow."
   type        = string
-  default     = null
-  nullable    = true
+  nullable    = false
+}
+
+variable "replicas" {
+  description = "Number of web containers behind the proxy."
+  type        = number
+  default     = 2
+
+  validation {
+    condition     = var.replicas >= 1 && floor(var.replicas) == var.replicas
+    error_message = "replicas must be a positive whole number."
+  }
 }
 
 variable "port" {
