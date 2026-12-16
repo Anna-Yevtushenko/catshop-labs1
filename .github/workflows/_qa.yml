@@ -1,0 +1,41 @@
+name: QA
+on:
+  workflow_call:
+    inputs:
+      image:
+        required: true
+        type: string
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: ./.github/actions/setup-project
+        with:
+          python-version: "3.12"
+      - env:
+          QA_IMAGE: ${{ inputs.image }}
+        run: docker compose -f lab-03/qa/compose.qa.yaml pull
+      - env:
+          QA_IMAGE: ${{ inputs.image }}
+        run: docker compose -f lab-03/qa/compose.qa.yaml up -d --wait
+      - env:
+          QA_BASE_URL: http://localhost:8080
+        run: pytest lab-03/qa
+      - run: echo "${{ inputs.image }}" > lab-03/published.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: published-image
+          path: lab-03/published.txt
+      - if: always()
+        env:
+          QA_IMAGE: ${{ inputs.image }}
+        run: docker compose -f lab-03/qa/compose.qa.yaml down -v
