@@ -22,7 +22,7 @@ env:
 
 jobs:
   build:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: (github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.ref == 'refs/heads/lab-06' && github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -100,7 +100,7 @@ jobs:
           terraform plan -no-color
 
   edge:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: (github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.ref == 'refs/heads/lab-06' && github.event_name == 'workflow_dispatch')
     needs: resolve
     runs-on: ubuntu-latest
     steps:
@@ -126,7 +126,7 @@ jobs:
           terraform apply -auto-approve -no-color
 
   integration:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: (github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.ref == 'refs/heads/lab-06' && github.event_name == 'workflow_dispatch')
     needs: [resolve, edge]
     runs-on: ubuntu-latest
     permissions:
@@ -198,7 +198,7 @@ jobs:
         run: curl --fail --retry 20 --retry-delay 2 --retry-all-errors "${{ steps.deploy.outputs.url }}ready"
 
   prod:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: (github.ref == 'refs/heads/main' && github.event_name != 'pull_request') || (github.ref == 'refs/heads/lab-06' && github.event_name == 'workflow_dispatch')
     needs: [resolve, integration]
     runs-on: ubuntu-latest
     permissions:
