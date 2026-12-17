@@ -11,8 +11,8 @@ new samples to appear, and generate traffic over the query window first.
 sum by (env) (rate(app_errors_total{student="Anna-Yevtushenko"}[5m]))
 ```
 
-Observed result: pending deployment and a controlled server error. No series
-before the first server error is different from a measured zero.
+Observed result: pending deployment of the initialized error counter and a
+controlled server error.
 
 ## Request latency p95, by environment (seconds)
 

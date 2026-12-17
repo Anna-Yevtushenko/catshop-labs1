@@ -49,7 +49,7 @@ logging.getLogger("werkzeug").disabled = True
 app = Flask(__name__)
 
 REQUESTS = Counter("app_requests_total", "HTTP requests", ["route", "status"])
-ERRORS = Counter("app_errors_total", "HTTP server errors", ["route"])
+ERRORS = Counter("app_errors_total", "HTTP server errors")
 LATENCY = Histogram(
     "app_request_seconds", "HTTP request duration in seconds", ["route"],
     buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5),
@@ -68,7 +68,7 @@ def finish_request(response):
     route = request.url_rule.rule if request.url_rule else "unmatched"
     REQUESTS.labels(route=route, status=str(response.status_code)).inc()
     if response.status_code >= 500:
-        ERRORS.labels(route=route).inc()
+        ERRORS.inc()
     LATENCY.labels(route=route).observe(time.perf_counter() - g.started_at)
     app.logger.info("%s %s responded %s", request.method, route, response.status_code)
     return response
