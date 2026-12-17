@@ -55,6 +55,20 @@ jobs:
       # going to pass a minute later.
       - name: give the platform a scrape and its latency offset
         run: sleep 75
+      - name: Diagnose platform access
+        env:
+          STUDENT: ${{ github.repository_owner }}
+        run: |
+          set -uo pipefail
+          result=$(mktemp)
+          if curl --silent --show-error --fail --connect-timeout 10 --max-time 20 \
+            --get --data-urlencode "query=scrape_samples_scraped{student=\"$STUDENT\"}" \
+            --output "$result" --write-out 'HTTP %{http_code} in %{time_total}s\n' \
+            https://grizik.tech/obs/api/v1/query; then
+            jq '{status: .status, series: (.data.result | length), error: .error}' "$result" || true
+          else
+            echo '::warning::The runner could not query the course platform.'
+          fi
       - uses: kse-ci-cd-basics-course/catshop-grader/lab-06@v1
         with:
           section: platform
