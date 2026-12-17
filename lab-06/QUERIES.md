@@ -11,8 +11,8 @@ new samples to appear, and generate traffic over the query window first.
 sum by (env) (rate(app_errors_total{student="Anna-Yevtushenko"}[5m]))
 ```
 
-Observed result: pending deployment of the initialized error counter and a
-controlled server error.
+Observed result on 17 December 2026: integration 0 errors/s and prod 0
+errors/s over the displayed five-minute window.
 
 ## Request latency p95, by environment (seconds)
 
@@ -20,8 +20,10 @@ controlled server error.
 histogram_quantile(0.95, sum by (env, le) (rate(app_request_seconds_bucket{student="Anna-Yevtushenko"}[5m])))
 ```
 
-Observed result: pending deployment and representative traffic. Histogram
-quantiles are estimates affected by the bucket boundaries and sample count.
+Observed result on 17 December 2026: integration 0.00925 s and prod
+0.00475 s. Integration had the higher estimated p95 at that moment. The
+estimate depends on bucket boundaries and traffic volume, so this observation
+does not establish a persistent performance difference.
 
 ## How many requests per second does each environment receive?
 
@@ -29,8 +31,10 @@ quantiles are estimates affected by the bucket boundaries and sample count.
 sum by (env) (rate(app_requests_total{student="Anna-Yevtushenko"}[5m]))
 ```
 
-Observed result: pending deployment and deliberately different traffic in the
-two environments.
+Observed result on 17 December 2026: integration approximately 0.07667
+requests/s and prod approximately 0.06667 requests/s over the five-minute
+window. These values include metrics scrapes and other requests, not only
+shop traffic.
 
 ## Scrape verification (one result per copy, deliberately not aggregated)
 
@@ -38,5 +42,6 @@ two environments.
 scrape_samples_scraped{student="Anna-Yevtushenko"}
 ```
 
-Expected: four series, each greater than zero. Inspect target errors at
+The platform check reported four series with at least 50 samples per target.
+Inspect target errors at
 https://grizik.tech/obs/api/v1/targets if a target is missing.
