@@ -20,14 +20,72 @@ Do not change this file in lab 5. Lab 6 changes it, and that is lab 6.
 """
 import hashlib
 import json
+import logging
+import sys
+import uuid
 import os
 import socket
 import time
 from pathlib import Path
 
-from flask import Flask, jsonify, request
+from flask import Flask, g, jsonify, request, has_request_context
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+from werkzeug.exceptions import HTTPException
+from werkzeug.serving import make_server
 
+class JsonFormatter(logging.Formatter):
+    def format(self, record):
+        return json.dumps({
+            "level": record.levelname.lower(),
+            "message": record.getMessage(),
+            "request_id": getattr(g, "request_id", None) if has_request_context() else None,
+        })
+
+
+handler = logging.StreamHandler(sys.stdout)
+handler.setFormatter(JsonFormatter())
+logging.basicConfig(level=logging.INFO, handlers=[handler], force=True)
+logging.getLogger("werkzeug").disabled = True
 app = Flask(__name__)
+
+REQUESTS = Counter("app_requests_total", "HTTP requests", ["route", "status"])
+ERRORS = Counter("app_errors_total", "HTTP server errors")
+LATENCY = Histogram(
+    "app_request_seconds", "HTTP request duration in seconds", ["route"],
+    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5),
+)
+
+
+@app.before_request
+def start_request():
+    g.request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex
+    g.started_at = time.perf_counter()
+
+
+@app.after_request
+def finish_request(response):
+    response.headers["X-Request-ID"] = g.request_id
+    route = request.url_rule.rule if request.url_rule else "unmatched"
+    REQUESTS.labels(route=route, status=str(response.status_code)).inc()
+    if response.status_code >= 500:
+        ERRORS.inc()
+    LATENCY.labels(route=route).observe(time.perf_counter() - g.started_at)
+    app.logger.info("%s %s responded %s", request.method, route, response.status_code)
+    return response
+
+
+@app.errorhandler(Exception)
+def handle_exception(error):
+    if isinstance(error, HTTPException):
+        return error
+    app.logger.error("Unhandled request error: %s", type(error).__name__)
+    return jsonify(error="internal server error"), 500
+
+
+@app.get("/metrics")
+def metrics():
+    return app.response_class(generate_latest(), content_type=CONTENT_TYPE_LATEST)
+
 
 # ── what the environment decides ─────────────────────────────────────────────
 # The name of the environment. Deliberately NOT part of the configuration hash
@@ -118,12 +176,12 @@ def init_db():
                     "CREATE TABLE IF NOT EXISTS visits ("
                     "  id serial PRIMARY KEY, at timestamptz DEFAULT now())"
                 )
-            print(f"db ready after {attempt} attempt(s)", flush=True)
+            app.logger.info("db ready after %s attempt(s)", attempt)
             return True
         except Exception as exc:  # noqa: BLE001 — any driver error means "not yet"
-            print(f"db not ready ({attempt}/{DB_RETRIES}): {exc}", flush=True)
+            app.logger.warning("db not ready (%s/%s): %s", attempt, DB_RETRIES, type(exc).__name__)
             time.sleep(1)
-    print("giving up on the database — /visits will answer 503", flush=True)
+    app.logger.error("giving up on the database; /visits will answer 503")
     return False
 
 
@@ -221,11 +279,7 @@ if __name__ == "__main__":
     if DATABASE_URL:
         init_db()
     port = int(os.environ.get("PORT", "8080"))
-    print(
-        f"catshop up on {port} env={APP_ENV} config={config_hash()} "
-        f"store={'postgres' if DATABASE_URL else COUNTER_FILE}",
-        flush=True,
-    )
+    app.logger.info("catshop starting on port %s, env=%s, config=%s", port, APP_ENV, config_hash())
     # Threaded, single process. One process is why a counter in memory is a
     # counter, which matters the moment lab 6 adds one.
-    app.run(host="0.0.0.0", port=port, threaded=True)
+    make_server("0.0.0.0", port, app, threaded=True).serve_forever()

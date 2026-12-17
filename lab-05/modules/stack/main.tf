@@ -55,7 +55,7 @@ resource "docker_container" "database" {
 }
 
 resource "docker_container" "app" {
-  count = 2
+  count = var.replicas
 
   name     = "catshop-${var.environment}-app-${count.index}"
   image    = docker_image.app.image_id

@@ -7,6 +7,13 @@ upstream catshop_app {
 server {
   listen 80;
 
+%{ for index, backend in backends ~}
+  location = /metrics/${index} {
+    proxy_pass http://${backend}:8080/metrics;
+    proxy_set_header Host $host;
+  }
+%{ endfor ~}
+
   location / {
     proxy_pass http://catshop_app;
     proxy_set_header Host $host;
