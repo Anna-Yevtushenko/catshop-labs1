@@ -32,3 +32,13 @@ variable "cat_greeting" {
 variable "git_sha" {
   type = string
 }
+
+variable "replicas" {
+  type    = number
+  default = 2
+
+  validation {
+    condition     = var.replicas >= 1 && floor(var.replicas) == var.replicas
+    error_message = "replicas must be a positive integer."
+  }
+}
